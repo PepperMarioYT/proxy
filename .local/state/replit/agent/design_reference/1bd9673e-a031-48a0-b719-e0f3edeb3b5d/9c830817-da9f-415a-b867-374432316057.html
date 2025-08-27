@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebProxy - Secure Web Browsing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    borderRadius: {
+                        lg: "var(--radius)",
+                        md: "calc(var(--radius) - 2px)",
+                        sm: "calc(var(--radius) - 4px)",
+                    },
+                    colors: {
+                        background: "var(--background)",
+                        foreground: "var(--foreground)",
+                        card: {
+                            DEFAULT: "var(--card)",
+                            foreground: "var(--card-foreground)",
+                        },
+                        primary: {
+                            DEFAULT: "var(--primary)",
+                            foreground: "var(--primary-foreground)",
+                        },
+                        secondary: {
+                            DEFAULT: "var(--secondary)",
+                            foreground: "var(--secondary-foreground)",
+                        },
+                        muted: {
+                            DEFAULT: "var(--muted)",
+                            foreground: "var(--muted-foreground)",
+                        },
+                        accent: {
+                            DEFAULT: "var(--accent)",
+                            foreground: "var(--accent-foreground)",
+                        },
+                        destructive: {
+                            DEFAULT: "var(--destructive)",
+                            foreground: "var(--destructive-foreground)",
+                        },
+                        border: "var(--border)",
+                        input: "var(--input)",
+                        ring: "var(--ring)",
+                    },
+                    fontFamily: {
+                        sans: ["Inter", "system-ui", "sans-serif"],
+                    }
+                },
+            }
+        };
+    </script>
+    <style>
+        :root {
+            --background: hsl(210 40% 98%);
+            --foreground: hsl(222.2 84% 4.9%);
+            --card: hsl(0 0% 100%);
+            --card-foreground: hsl(222.2 84% 4.9%);
+            --primary: hsl(221.2 83.2% 53.3%);
+            --primary-foreground: hsl(210 40% 98%);
+            --secondary: hsl(210 40% 96%);
+            --secondary-foreground: hsl(222.2 47.4% 11.2%);
+            --muted: hsl(210 40% 96%);
+            --muted-foreground: hsl(215.4 16.3% 46.9%);
+            --accent: hsl(210 40% 96%);
+            --accent-foreground: hsl(222.2 47.4% 11.2%);
+            --destructive: hsl(0 84.2% 60.2%);
+            --destructive-foreground: hsl(210 40% 98%);
+            --border: hsl(214.3 31.8% 91.4%);
+            --input: hsl(214.3 31.8% 91.4%);
+            --ring: hsl(221.2 83.2% 53.3%);
+            --radius: 0.5rem;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+
+        .loading-spinner {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .nav-button:hover {
+            background-color: hsl(210 40% 92%);
+        }
+
+        .nav-button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .address-bar:focus-within {
+            box-shadow: 0 0 0 2px hsl(221.2 83.2% 53.3% / 0.2);
+        }
+    </style>
+</head>
+<body class="bg-background text-foreground min-h-screen">
+    <!-- @COMPONENT: ProxyBrowser -->
+    <div class="flex flex-col h-screen">
+        <!-- @COMPONENT: BrowserHeader -->
+        <header class="bg-card border-b border-border shadow-sm">
+            <div class="flex items-center px-4 py-3 gap-3">
+                <!-- Navigation Controls -->
+                <div class="flex items-center gap-1">
+                    <button data-event="click:goBack" class="nav-button p-2 rounded-lg transition-colors disabled:opacity-40" disabled>
+                        <i class="fas fa-arrow-left text-muted-foreground"></i>
+                    </button>
+                    <button data-event="click:goForward" class="nav-button p-2 rounded-lg transition-colors disabled:opacity-40" disabled>
+                        <i class="fas fa-arrow-right text-muted-foreground"></i>
+                    </button>
+                    <button data-event="click:refresh" class="nav-button p-2 rounded-lg transition-colors">
+                        <i class="fas fa-refresh text-muted-foreground"></i>
+                    </button>
+                    <button data-event="click:goHome" class="nav-button p-2 rounded-lg transition-colors">
+                        <i class="fas fa-home text-muted-foreground"></i>
+                    </button>
+                </div>
+
+                <!-- Address Bar -->
+                <div class="flex-1 flex items-center">
+                    <div class="address-bar flex-1 flex items-center bg-secondary border border-border rounded-lg px-3 py-2 transition-shadow">
+                        <i class="fas fa-globe text-muted-foreground mr-3"></i>
+                        <input 
+                            type="url" 
+                            placeholder="Enter website URL (e.g., https://example.com)" 
+                            class="flex-1 bg-transparent outline-none text-sm"
+                            data-bind="currentUrl"
+                            data-event="keypress:handleUrlSubmit"
+                            data-mock="true"
+                            value=""
+                        />
+                        <button data-event="click:navigateToUrl" class="ml-2 px-3 py-1 bg-primary text-primary-foreground rounded text-sm hover:bg-primary/90 transition-colors">
+                            Go
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Additional Controls -->
+                <div class="flex items-center gap-2">
+                    <!-- @STATE: isLoading:boolean = false -->
+                    <div class="loading-indicator hidden" data-bind="isLoading">
+                        <i class="fas fa-spinner loading-spinner text-primary"></i>
+                    </div>
+                    
+                    <button data-event="click:toggleSettings" class="nav-button p-2 rounded-lg transition-colors">
+                        <i class="fas fa-cog text-muted-foreground"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Status Bar -->
+            <div class="px-4 py-1 bg-muted/50 border-t border-border text-xs text-muted-foreground flex items-center justify-between">
+                <span data-bind="statusMessage" data-mock="true">Ready</span>
+                <span data-bind="connectionStatus" class="flex items-center gap-1">
+                    <i class="fas fa-shield-alt text-green-500"></i>
+                    Secure Connection
+                </span>
+            </div>
+        </header>
+        <!-- @END_COMPONENT: BrowserHeader -->
+
+        <!-- @COMPONENT: MainContent -->
+        <main class="flex-1 flex flex-col">
+            <!-- Welcome Screen (shown when no URL is loaded) -->
+            <!-- @STATE: showWelcome:boolean = true -->
+            <div class="welcome-screen flex-1 flex items-center justify-center p-8" data-bind="showWelcome">
+                <div class="max-w-2xl mx-auto text-center fade-in">
+                    <div class="mb-8">
+                        <div class="w-24 h-24 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
+                            <i class="fas fa-globe text-4xl text-primary"></i>
+                        </div>
+                        <h1 class="text-3xl font-bold mb-4">WebProxy Browser</h1>
+                        <p class="text-muted-foreground text-lg">Browse the web securely through our proxy service. Enter any URL in the address bar above to get started.</p>
+                    </div>
+
+                    <!-- Quick Start -->
+                    <div class="grid md:grid-cols-2 gap-6 mb-8">
+                        <div class="bg-card border border-border rounded-lg p-6">
+                            <i class="fas fa-shield-alt text-2xl text-green-500 mb-3"></i>
+                            <h3 class="font-semibold mb-2">Secure Browsing</h3>
+                            <p class="text-sm text-muted-foreground">Your traffic is routed through our secure proxy servers, protecting your privacy and bypassing restrictions.</p>
+                        </div>
+                        <div class="bg-card border border-border rounded-lg p-6">
+                            <i class="fas fa-lightning-bolt text-2xl text-yellow-500 mb-3"></i>
+                            <h3 class="font-semibold mb-2">Fast Performance</h3>
+                            <p class="text-sm text-muted-foreground">Optimized content delivery ensures fast loading times for all websites and resources.</p>
+                        </div>
+                    </div>
+
+                    <!-- Popular Sites -->
+                    <div class="bg-card border border-border rounded-lg p-6">
+                        <h3 class="font-semibold mb-4">Popular Destinations</h3>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <!-- @MAP: popularSites.map(site => ( -->
+                            <button data-event="click:loadPopularSite" data-url="https://www.google.com" class="p-3 bg-secondary hover:bg-accent rounded-lg transition-colors text-sm">
+                                <i class="fab fa-google text-lg mb-1"></i>
+                                <div>Google</div>
+                            </button>
+                            <button data-event="click:loadPopularSite" data-url="https://www.github.com" class="p-3 bg-secondary hover:bg-accent rounded-lg transition-colors text-sm">
+                                <i class="fab fa-github text-lg mb-1"></i>
+                                <div>GitHub</div>
+                            </button>
+                            <button data-event="click:loadPopularSite" data-url="https://www.wikipedia.org" class="p-3 bg-secondary hover:bg-accent rounded-lg transition-colors text-sm">
+                                <i class="fab fa-wikipedia-w text-lg mb-1"></i>
+                                <div>Wikipedia</div>
+                            </button>
+                            <button data-event="click:loadPopularSite" data-url="https://www.reddit.com" class="p-3 bg-secondary hover:bg-accent rounded-lg transition-colors text-sm">
+                                <i class="fab fa-reddit text-lg mb-1"></i>
+                                <div>Reddit</div>
+                            </button>
+                            <!-- @END_MAP )) -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content Frame (shown when URL is loaded) -->
+            <!-- @STATE: showContent:boolean = false -->
+            <div class="content-frame hidden flex-1" data-bind="showContent">
+                <iframe 
+                    id="proxy-frame" 
+                    class="w-full h-full border-0" 
+                    data-implementation="This iframe will contain the proxied website content"
+                    sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
+                    data-mock="true">
+                </iframe>
+            </div>
+
+            <!-- Loading State -->
+            <!-- @STATE: isLoading:boolean = false -->
+            <div class="loading-overlay hidden fixed inset-0 bg-background/80 flex items-center justify-center z-50" data-bind="isLoading">
+                <div class="bg-card border border-border rounded-lg p-8 text-center shadow-lg">
+                    <i class="fas fa-spinner loading-spinner text-3xl text-primary mb-4"></i>
+                    <h3 class="font-semibold mb-2">Loading Website</h3>
+                    <p class="text-muted-foreground" data-bind="loadingMessage" data-mock="true">Fetching content through proxy...</p>
+                </div>
+            </div>
+
+            <!-- Error State -->
+            <!-- @STATE: showError:boolean = false -->
+            <div class="error-state hidden flex-1 flex items-center justify-center p-8" data-bind="showError">
+                <div class="max-w-md mx-auto text-center">
+                    <div class="w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <i class="fas fa-exclamation-triangle text-2xl text-destructive"></i>
+                    </div>
+                    <h2 class="text-xl font-semibold mb-4">Unable to Load Website</h2>
+                    <p class="text-muted-foreground mb-6" data-bind="errorMessage" data-mock="true">The website could not be loaded. This might be due to network issues, blocked content, or an invalid URL.</p>
+                    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                        <button data-event="click:retryLoad" class="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors">
+                            <i class="fas fa-refresh mr-2"></i>
+                            Try Again
+                        </button>
+                        <button data-event="click:goHome" class="px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-accent transition-colors">
+                            <i class="fas fa-home mr-2"></i>
+                            Go Home
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+        <!-- @END_COMPONENT: MainContent -->
+
+        <!-- @COMPONENT: SettingsModal -->
+        <!-- @STATE: showSettings:boolean = false -->
+        <div class="settings-modal fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4" data-bind="showSettings">
+            <div class="bg-card border border-border rounded-lg max-w-md w-full shadow-xl">
+                <div class="flex items-center justify-between p-6 border-b border-border">
+                    <h2 class="text-lg font-semibold">Proxy Settings</h2>
+                    <button data-event="click:closeSettings" class="p-1 hover:bg-secondary rounded">
+                        <i class="fas fa-times text-muted-foreground"></i>
+                    </button>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Proxy Server</label>
+                        <select class="w-full px-3 py-2 bg-secondary border border-border rounded-lg text-sm" data-mock="true">
+                            <option>Auto (Recommended)</option>
+                            <option>US East Coast</option>
+                            <option>US West Coast</option>
+                            <option>Europe</option>
+                            <option>Asia Pacific</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm font-medium">Block Ads</label>
+                        <input type="checkbox" class="toggle" checked data-mock="true" data-implementation="Implement toggle switch component">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm font-medium">JavaScript Enabled</label>
+                        <input type="checkbox" class="toggle" checked data-mock="true" data-implementation="Implement toggle switch component">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm font-medium">Load Images</label>
+                        <input type="checkbox" class="toggle" checked data-mock="true" data-implementation="Implement toggle switch component">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-3 p-6 border-t border-border">
+                    <button data-event="click:closeSettings" class="px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-accent transition-colors">
+                        Cancel
+                    </button>
+                    <button data-event="click:saveSettings" class="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors">
+                        Save Settings
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- @END_COMPONENT: SettingsModal -->
+
+        <!-- Mobile Navigation (hidden on desktop) -->
+        <div class="md:hidden bg-card border-t border-border p-3">
+            <div class="flex items-center justify-around">
+                <button data-event="click:goBack" class="p-3 rounded-lg disabled:opacity-40" disabled>
+                    <i class="fas fa-arrow-left text-muted-foreground"></i>
+                </button>
+                <button data-event="click:goForward" class="p-3 rounded-lg disabled:opacity-40" disabled>
+                    <i class="fas fa-arrow-right text-muted-foreground"></i>
+                </button>
+                <button data-event="click:refresh" class="p-3 rounded-lg">
+                    <i class="fas fa-refresh text-muted-foreground"></i>
+                </button>
+                <button data-event="click:goHome" class="p-3 rounded-lg">
+                    <i class="fas fa-home text-muted-foreground"></i>
+                </button>
+                <button data-event="click:toggleSettings" class="p-3 rounded-lg">
+                    <i class="fas fa-cog text-muted-foreground"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: ProxyBrowser -->
+
+    <script>
+        // TODO: Implement proxy functionality, URL routing, content fetching, and state management
+        (function() {
+            // Mock state management for demonstration
+            const state = {
+                isLoading: false,
+                showWelcome: true,
+                showContent: false,
+                showError: false,
+                showSettings: false,
+                currentUrl: '',
+                canGoBack: false,
+                canGoForward: false
+            };
+
+            // Mock event handlers for UI interactions
+            const handlers = {
+                handleUrlSubmit: function(event) {
+                    if (event.key === 'Enter') {
+                        // TODO: Implement URL navigation through proxy
+                        console.log('Navigate to URL:', event.target.value);
+                    }
+                },
+                
+                navigateToUrl: function() {
+                    // TODO: Implement proxy navigation
+                    console.log('Navigate button clicked');
+                },
+                
+                loadPopularSite: function(event) {
+                    const url = event.currentTarget.dataset.url;
+                    // TODO: Load popular site through proxy
+                    console.log('Load popular site:', url);
+                },
+                
+                toggleSettings: function() {
+                    // TODO: Toggle settings modal
+                    console.log('Toggle settings');
+                },
+                
+                goBack: function() {
+                    // TODO: Implement browser back functionality
+                    console.log('Go back');
+                },
+                
+                goForward: function() {
+                    // TODO: Implement browser forward functionality  
+                    console.log('Go forward');
+                },
+                
+                refresh: function() {
+                    // TODO: Implement page refresh through proxy
+                    console.log('Refresh page');
+                },
+                
+                goHome: function() {
+                    // TODO: Return to welcome screen
+                    console.log('Go home');
+                }
+            };
+
+            // Mock initialization - in real implementation, this would connect to proxy server
+            console.log('WebProxy Browser initialized');
+        })();
+    </script>
+</body>
+</html>

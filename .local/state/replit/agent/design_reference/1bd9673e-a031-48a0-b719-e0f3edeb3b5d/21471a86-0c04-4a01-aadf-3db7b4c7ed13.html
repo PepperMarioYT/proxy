@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Proxy Server</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                borderRadius: {
+                    lg: "var(--radius)",
+                    md: "calc(var(--radius) - 2px)",
+                    sm: "calc(var(--radius) - 4px)",
+                },
+                colors: {
+                    background: "var(--background)",
+                    foreground: "var(--foreground)",
+                    card: {
+                        DEFAULT: "var(--card)",
+                        foreground: "var(--card-foreground)",
+                    },
+                    primary: {
+                        DEFAULT: "var(--primary)",
+                        foreground: "var(--primary-foreground)",
+                    },
+                    secondary: {
+                        DEFAULT: "var(--secondary)",
+                        foreground: "var(--secondary-foreground)",
+                    },
+                    muted: {
+                        DEFAULT: "var(--muted)",
+                        foreground: "var(--muted-foreground)",
+                    },
+                    accent: {
+                        DEFAULT: "var(--accent)",
+                        foreground: "var(--accent-foreground)",
+                    },
+                    border: "var(--border)",
+                    ring: "var(--ring)",
+                },
+                fontFamily: {
+                    sans: ["var(--font-sans)"],
+                    mono: ["var(--font-mono)"],
+                }
+            },
+        }
+    };
+    </script>
+    <style>
+        :root {
+            --background: hsl(210 11% 6%);
+            --foreground: hsl(213 31% 91%);
+            --card: hsl(210 11% 9%);
+            --card-foreground: hsl(213 31% 91%);
+            --primary: hsl(162 88% 40%);
+            --primary-foreground: hsl(210 11% 6%);
+            --secondary: hsl(215 27% 32%);
+            --secondary-foreground: hsl(213 31% 91%);
+            --muted: hsl(215 27% 17%);
+            --muted-foreground: hsl(215 20% 65%);
+            --accent: hsl(162 88% 40%);
+            --accent-foreground: hsl(210 11% 6%);
+            --border: hsl(215 27% 17%);
+            --ring: hsl(162 88% 40%);
+            --radius: 0.5rem;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+        }
+        
+        * {
+            border-color: var(--border);
+        }
+        
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--background);
+            color: var(--foreground);
+        }
+        
+        .status-indicator {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        .log-entry {
+            transition: all 0.2s ease-in-out;
+        }
+        
+        .log-entry:hover {
+            background-color: hsl(215 27% 12%);
+        }
+        
+        .method-get { color: #22c55e; }
+        .method-post { color: #3b82f6; }
+        .method-put { color: #f59e0b; }
+        .method-delete { color: #ef4444; }
+        
+        .status-success { color: #22c55e; }
+        .status-error { color: #ef4444; }
+        .status-warning { color: #f59e0b; }
+    </style>
+</head>
+<body class="bg-background text-foreground font-sans">
+    <!-- @COMPONENT: MainLayout [Full application layout with sidebar and content] -->
+    <div class="min-h-screen flex">
+        <!-- Sidebar Navigation -->
+        <!-- @COMPONENT: Sidebar [Navigation and server status] -->
+        <div class="w-64 bg-card border-r border-border flex flex-col">
+            <div class="p-6 border-b border-border">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                        <i class="fas fa-exchange-alt text-primary-foreground text-sm"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-semibold">Proxy Server</h1>
+                        <p class="text-muted-foreground text-xs">Universal HTTP Proxy</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Server Status -->
+            <div class="p-4 border-b border-border">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium">Server Status</span>
+                    <div class="flex items-center space-x-2">
+                        <div class="w-2 h-2 bg-green-500 rounded-full status-indicator"></div>
+                        <span class="text-xs text-green-400" data-bind="serverStatus">Online</span>
+                    </div>
+                </div>
+                <div class="text-xs text-muted-foreground">
+                    <div class="flex justify-between">
+                        <span>Port:</span>
+                        <span data-bind="serverPort" data-mock="true">3000</span>
+                    </div>
+                    <div class="flex justify-between mt-1">
+                        <span>Uptime:</span>
+                        <span data-bind="serverUptime" data-mock="true">2h 45m</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Navigation -->
+            <nav class="flex-1 p-4">
+                <div class="space-y-2">
+                    <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md bg-muted text-accent-foreground">
+                        <i class="fas fa-tachometer-alt text-sm"></i>
+                        <span class="text-sm font-medium">Dashboard</span>
+                    </a>
+                    <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+                        <i class="fas fa-history text-sm"></i>
+                        <span class="text-sm font-medium">Request History</span>
+                    </a>
+                    <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+                        <i class="fas fa-cogs text-sm"></i>
+                        <span class="text-sm font-medium">Configuration</span>
+                    </a>
+                    <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+                        <i class="fas fa-chart-line text-sm"></i>
+                        <span class="text-sm font-medium">Analytics</span>
+                    </a>
+                </div>
+            </nav>
+            
+            <!-- Footer -->
+            <div class="p-4 border-t border-border">
+                <div class="text-xs text-muted-foreground">
+                    <div class="flex justify-between mb-1">
+                        <span>Requests Today:</span>
+                        <span data-bind="requestCount" data-mock="true">1,247</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Errors:</span>
+                        <span data-bind="errorCount" data-mock="true">3</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- @END_COMPONENT: Sidebar -->
+        
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col">
+            <!-- Header -->
+            <!-- @COMPONENT: Header [Top navigation bar with proxy controls] -->
+            <header class="bg-card border-b border-border px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-semibold">Proxy Dashboard</h2>
+                        <p class="text-muted-foreground text-sm">Forward HTTP requests through your proxy server</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center space-x-2 text-sm">
+                            <span class="text-muted-foreground">Environment:</span>
+                            <span class="px-2 py-1 bg-primary text-primary-foreground rounded-md text-xs font-medium">Production</span>
+                        </div>
+                        <button class="px-4 py-2 bg-secondary hover:bg-secondary/80 text-secondary-foreground rounded-md text-sm font-medium transition-colors">
+                            <i class="fas fa-download mr-2"></i>
+                            Export Logs
+                        </button>
+                    </div>
+                </div>
+            </header>
+            <!-- @END_COMPONENT: Header -->
+            
+            <!-- Main Dashboard -->
+            <main class="flex-1 p-6 overflow-auto">
+                <!-- @COMPONENT: ProxyInterface [Main proxy request form] -->
+                <div class="max-w-7xl mx-auto space-y-6">
+                    <!-- Proxy Request Form -->
+                    <div class="bg-card border border-border rounded-lg p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-lg font-semibold">Make Proxy Request</h3>
+                            <div class="flex items-center space-x-2">
+                                <span class="text-sm text-muted-foreground">CORS Enabled</span>
+                                <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                            </div>
+                        </div>
+                        
+                        <form class="space-y-4" data-event="submit:handleProxyRequest">
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                <!-- HTTP Method Selection -->
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Method</label>
+                                    <select class="w-full bg-background border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" data-bind="httpMethod">
+                                        <option value="GET" class="method-get">GET</option>
+                                        <option value="POST" class="method-post">POST</option>
+                                        <option value="PUT" class="method-put">PUT</option>
+                                        <option value="DELETE" class="method-delete">DELETE</option>
+                                    </select>
+                                </div>
+                                
+                                <!-- Target URL -->
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-medium mb-2">Target URL</label>
+                                    <input 
+                                        type="url" 
+                                        placeholder="https://api.example.com/endpoint"
+                                        class="w-full bg-background border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring font-mono"
+                                        data-bind="targetUrl"
+                                        data-mock="true"
+                                    />
+                                </div>
+                                
+                                <!-- Submit Button -->
+                                <div class="flex items-end">
+                                    <button 
+                                        type="submit" 
+                                        class="w-full bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded-md text-sm font-medium transition-colors"
+                                        data-implementation="Should validate form and make proxy request"
+                                    >
+                                        <i class="fas fa-paper-plane mr-2"></i>
+                                        Send Request
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Request Headers -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Request Headers</label>
+                                    <textarea 
+                                        rows="6"
+                                        placeholder='{"Content-Type": "application/json", "Authorization": "Bearer token"}'
+                                        class="w-full bg-background border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring font-mono"
+                                        data-bind="requestHeaders"
+                                        data-mock="true"
+                                    ></textarea>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Request Body</label>
+                                    <textarea 
+                                        rows="6"
+                                        placeholder='{"key": "value", "data": "example"}'
+                                        class="w-full bg-background border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring font-mono"
+                                        data-bind="requestBody"
+                                        data-mock="true"
+                                    ></textarea>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <!-- Response Section -->
+                    <div class="bg-card border border-border rounded-lg">
+                        <div class="border-b border-border p-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-lg font-semibold">Response</h3>
+                                <div class="flex items-center space-x-4">
+                                    <div class="text-sm text-muted-foreground">
+                                        Status: <span class="status-success font-mono" data-bind="responseStatus" data-mock="true">200 OK</span>
+                                    </div>
+                                    <div class="text-sm text-muted-foreground">
+                                        Time: <span class="font-mono" data-bind="responseTime" data-mock="true">142ms</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="p-4">
+                            <!-- Response Headers -->
+                            <div class="mb-4">
+                                <h4 class="text-sm font-medium text-muted-foreground mb-2">Response Headers</h4>
+                                <div class="bg-background border border-border rounded-md p-3">
+                                    <pre class="text-sm font-mono text-muted-foreground" data-bind="responseHeaders" data-mock="true">content-type: application/json
+access-control-allow-origin: *
+content-length: 256
+x-ratelimit-remaining: 999</pre>
+                                </div>
+                            </div>
+                            
+                            <!-- Response Body -->
+                            <div>
+                                <h4 class="text-sm font-medium text-muted-foreground mb-2">Response Body</h4>
+                                <div class="bg-background border border-border rounded-md p-3 max-h-96 overflow-auto">
+                                    <pre class="text-sm font-mono" data-bind="responseBody" data-mock="true">{
+  "status": "success",
+  "data": {
+    "id": 12345,
+    "name": "Example API Response",
+    "timestamp": "2024-01-15T10:30:00Z",
+    "items": [
+      { "id": 1, "value": "First item" },
+      { "id": 2, "value": "Second item" }
+    ]
+  },
+  "meta": {
+    "total": 2,
+    "page": 1,
+    "per_page": 10
+  }
+}</pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Request History -->
+                    <div class="bg-card border border-border rounded-lg">
+                        <div class="border-b border-border p-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-lg font-semibold">Recent Requests</h3>
+                                <button class="text-muted-foreground hover:text-foreground text-sm">
+                                    <i class="fas fa-refresh mr-1"></i>
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="divide-y divide-border max-h-64 overflow-auto">
+                            <!-- @MAP: recentRequests.map(request => ( -->
+                            <div class="log-entry p-4 flex items-center justify-between" data-mock="true">
+                                <div class="flex items-center space-x-4">
+                                    <span class="method-get font-mono text-sm font-semibold w-16">GET</span>
+                                    <div>
+                                        <div class="font-mono text-sm">https://jsonplaceholder.typicode.com/posts/1</div>
+                                        <div class="text-xs text-muted-foreground">2 minutes ago</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-4">
+                                    <span class="status-success font-mono text-sm">200</span>
+                                    <span class="text-muted-foreground text-xs">89ms</span>
+                                </div>
+                            </div>
+                            
+                            <div class="log-entry p-4 flex items-center justify-between" data-mock="true">
+                                <div class="flex items-center space-x-4">
+                                    <span class="method-post font-mono text-sm font-semibold w-16">POST</span>
+                                    <div>
+                                        <div class="font-mono text-sm">https://httpbin.org/post</div>
+                                        <div class="text-xs text-muted-foreground">5 minutes ago</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-4">
+                                    <span class="status-success font-mono text-sm">201</span>
+                                    <span class="text-muted-foreground text-xs">234ms</span>
+                                </div>
+                            </div>
+                            
+                            <div class="log-entry p-4 flex items-center justify-between" data-mock="true">
+                                <div class="flex items-center space-x-4">
+                                    <span class="method-get font-mono text-sm font-semibold w-16">GET</span>
+                                    <div>
+                                        <div class="font-mono text-sm">https://api.github.com/users/octocat</div>
+                                        <div class="text-xs text-muted-foreground">8 minutes ago</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-4">
+                                    <span class="status-error font-mono text-sm">404</span>
+                                    <span class="text-muted-foreground text-xs">1.2s</span>
+                                </div>
+                            </div>
+                            
+                            <div class="log-entry p-4 flex items-center justify-between" data-mock="true">
+                                <div class="flex items-center space-x-4">
+                                    <span class="method-put font-mono text-sm font-semibold w-16">PUT</span>
+                                    <div>
+                                        <div class="font-mono text-sm">https://reqres.in/api/users/2</div>
+                                        <div class="text-xs text-muted-foreground">12 minutes ago</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-4">
+                                    <span class="status-success font-mono text-sm">200</span>
+                                    <span class="text-muted-foreground text-xs">156ms</span>
+                                </div>
+                            </div>
+                            <!-- @END_MAP )) -->
+                        </div>
+                    </div>
+                </div>
+                <!-- @END_COMPONENT: ProxyInterface -->
+            </main>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: MainLayout -->
+    
+    <script>
+    (function() {
+        // TODO: Implement proxy request handling
+        // TODO: Implement WebSocket connection for real-time logs
+        // TODO: Implement request history management
+        // TODO: Implement response formatting and syntax highlighting
+        
+        // Mock functionality for demonstration
+        const form = document.querySelector('form[data-event="submit:handleProxyRequest"]');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                // TODO: Implement actual proxy request logic
+                console.log('Proxy request would be sent here');
+            });
+        }
+        
+        // Auto-refresh request history every 30 seconds
+        setInterval(() => {
+            // TODO: Fetch and update request history
+        }, 30000);
+        
+        // Status indicator animation
+        const indicators = document.querySelectorAll('.status-indicator');
+        indicators.forEach(indicator => {
+            setInterval(() => {
+                indicator.style.opacity = indicator.style.opacity === '0.5' ? '1' : '0.5';
+            }, 1000);
+        });
+    })();
+    </script>
+</body>
+</html>
