@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProxyRequestSchema, insertProxySettingsSchema } from "@shared/schema";
+import { insertProxyRequestSchema, insertProxySettingsSchema, insertBrowserTabSchema } from "@shared/schema";
 import axios from "axios";
 import * as cheerio from "cheerio";
 import { URL } from "url";
@@ -168,6 +168,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.send(response.data);
     } catch (error) {
       res.status(404).send('Resource not found');
+    }
+  });
+
+  // Tab management routes
+  app.get("/api/tabs", async (req, res) => {
+    try {
+      const tabs = await storage.getTabs();
+      res.json(tabs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get tabs" });
+    }
+  });
+
+  app.post("/api/tabs", async (req, res) => {
+    try {
+      const validatedTab = insertBrowserTabSchema.parse(req.body);
+      const tab = await storage.createTab(validatedTab);
+      res.json(tab);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid tab data" });
+    }
+  });
+
+  app.patch("/api/tabs/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      const tab = await storage.updateTab(id, updates);
+      res.json(tab);
+    } catch (error) {
+      res.status(400).json({ message: "Failed to update tab" });
+    }
+  });
+
+  app.delete("/api/tabs/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteTab(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ message: "Failed to delete tab" });
+    }
+  });
+
+  app.post("/api/tabs/:id/activate", async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.setActiveTab(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ message: "Failed to activate tab" });
     }
   });
 

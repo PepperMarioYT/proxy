@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InstallButton } from "@/components/install-button";
 import { ArrowLeft, ArrowRight, RotateCcw, Home, Globe, Settings, Loader2 } from "lucide-react";
 
 interface BrowserHeaderProps {
@@ -117,6 +118,8 @@ export function BrowserHeader({
               <Loader2 className="w-4 h-4 animate-spin text-primary" />
             </div>
           )}
+          
+          <InstallButton />
           
           <Button
             variant="ghost"

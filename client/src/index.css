@@ -120,3 +120,33 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* Scrollbar utilities */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tab bar specific styles */
+.tab-bar {
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+
+.tab-item {
+  transition: all 0.2s ease;
+  border-right: 1px solid hsl(var(--border));
+}
+
+.tab-item:hover {
+  background: hsl(var(--muted));
+}
+
+.tab-item.active {
+  background: hsl(var(--background));
+  border-bottom: 2px solid hsl(var(--primary));
+}

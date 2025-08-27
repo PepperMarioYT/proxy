@@ -17,8 +17,12 @@ A web-based HTTP proxy server built with Node.js that allows users to browse any
 - Cross-origin request support
 
 ## Recent Changes
-- Initial project setup (2025-08-27)
-- Planning proxy server with web browser interface
+- Added tabs functionality with tab management UI (2025-08-27)
+- Implemented PWA features: manifest, service worker, install prompts
+- Created browser-style tabbed interface with tab bar
+- Added PWA icons and meta tags for app-like experience
+- Updated schema to support browser tab storage
+- Enhanced storage system with tab CRUD operations
 
 ## User Preferences
 - Prefers web browser functionality over dev tools

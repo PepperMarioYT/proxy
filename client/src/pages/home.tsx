@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BrowserHeader } from "@/components/browser-header";
+import { TabBar } from "@/components/tab-bar";
 import { SettingsModal } from "@/components/settings-modal";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,21 @@ interface ProxySettings {
   proxyServer: string;
 }
 
+interface BrowserTab {
+  id: string;
+  title: string;
+  url: string;
+  favicon: string | null;
+  isActive: boolean;
+  position: number;
+  content: string | null;
+  timestamp: Date;
+}
+
 export default function Home() {
   const [currentUrl, setCurrentUrl] = useState("");
-  const [loadedUrl, setLoadedUrl] = useState("");
+  const [currentTitle, setCurrentTitle] = useState("New Tab");
+  const [activeTab, setActiveTab] = useState<BrowserTab | null>(null);
   const [showWelcome, setShowWelcome] = useState(true);
   const [showContent, setShowContent] = useState(false);
   const [showError, setShowError] = useState(false);
@@ -37,6 +50,28 @@ export default function Home() {
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Fetch tabs
+  const { data: tabs = [] } = useQuery<BrowserTab[]>({
+    queryKey: ["/api/tabs"],
+  });
+
+  // Set active tab on initial load
+  useEffect(() => {
+    if (tabs.length > 0 && !activeTab) {
+      const activeTabFromServer = tabs.find(tab => tab.isActive) || tabs[0];
+      setActiveTab(activeTabFromServer);
+      if (activeTabFromServer.url) {
+        setCurrentUrl(activeTabFromServer.url);
+        setCurrentTitle(activeTabFromServer.title);
+        if (activeTabFromServer.content) {
+          setProxyContent(activeTabFromServer.content);
+          setShowWelcome(false);
+          setShowContent(true);
+        }
+      }
+    }
+  }, [tabs, activeTab]);
 
   // Fetch proxy settings
   const { data: settings } = useQuery<ProxySettings>({
@@ -51,7 +86,7 @@ export default function Home() {
     },
     onSuccess: (data) => {
       setProxyContent(data.content);
-      setLoadedUrl(data.url);
+      setCurrentTitle(data.title || "Untitled");
       setShowWelcome(false);
       setShowContent(true);
       setShowError(false);
@@ -123,9 +158,9 @@ export default function Home() {
   };
 
   const handleRefresh = () => {
-    if (loadedUrl) {
+    if (currentUrl) {
       proxyMutation.mutate({
-        url: loadedUrl,
+        url: currentUrl,
         userAgent: navigator.userAgent,
       });
     }
@@ -136,8 +171,32 @@ export default function Home() {
     setShowContent(false);
     setShowError(false);
     setCurrentUrl("");
-    setLoadedUrl("");
+    setCurrentTitle("New Tab");
     setProxyContent("");
+  };
+
+  const handleTabChange = (tab: BrowserTab) => {
+    setActiveTab(tab);
+    setCurrentUrl(tab.url || "");
+    setCurrentTitle(tab.title || "New Tab");
+    
+    if (tab.content) {
+      setProxyContent(tab.content);
+      setShowWelcome(false);
+      setShowContent(true);
+      setShowError(false);
+    } else if (tab.url) {
+      // Load the URL if tab has URL but no content
+      proxyMutation.mutate({
+        url: tab.url,
+        userAgent: navigator.userAgent,
+      });
+    } else {
+      // Show welcome for empty tabs
+      setShowWelcome(true);
+      setShowContent(false);
+      setShowError(false);
+    }
   };
 
   const handleRetryLoad = () => {
@@ -151,6 +210,13 @@ export default function Home() {
 
   return (
     <div className="flex flex-col h-screen bg-background">
+      <TabBar
+        onTabChange={handleTabChange}
+        activeTabId={activeTab?.id || null}
+        currentUrl={currentUrl}
+        currentTitle={currentTitle}
+      />
+      
       <BrowserHeader
         currentUrl={currentUrl}
         onUrlChange={setCurrentUrl}
